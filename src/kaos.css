@@ -3441,3 +3441,171 @@ canvas.k-season {
   border-radius: 50%;
   cursor: pointer;
 }
+
+/* ------------------------------------------------------------------------ */
+/* Editar la cuenta (KaosProfile.tsx). La cuenta es una sola para toda la    */
+/* familia, así que el formulario también: mismos campos y mismo aspecto en  */
+/* todas las webs.                                                           */
+/* ------------------------------------------------------------------------ */
+.k-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--k-radius-card);
+  background: var(--k-surface);
+  border: 1px solid var(--k-border);
+  font-family: var(--k-font-ui, inherit);
+}
+
+.k-profile__loading {
+  margin: 0;
+  color: var(--k-text-2);
+}
+
+.k-profile__top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.k-profile__avatar {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--k-border-strong);
+  background: var(--k-accent-soft);
+  color: var(--k-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.k-profile__avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+/* La cámara, en una pastilla sobre la esquina: se ve sobre cualquier foto. */
+.k-profile__avatar i {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--k-accent);
+  color: var(--k-on-accent);
+  border: 2px solid var(--k-surface);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.k-profile__avatar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.k-profile__who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.k-profile__name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k-profile__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.k-profile__field > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--k-text-2);
+}
+
+/*
+ * 16px no es decoración: por debajo de eso, Safari en iPhone hace zoom al
+ * enfocar el campo y deja la página descolocada.
+ */
+.k-profile__field input,
+.k-profile__field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 11px 14px;
+  border-radius: var(--k-radius-field);
+  border: 1px solid var(--k-border-strong);
+  background: var(--k-surface-raised);
+  color: var(--k-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.k-profile__field textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.k-profile__field input:focus,
+.k-profile__field textarea:focus {
+  outline: none;
+  border-color: var(--k-accent);
+}
+
+.k-profile__field input:disabled,
+.k-profile__field textarea:disabled {
+  opacity: 0.6;
+}
+
+.k-profile__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+}
+
+.k-profile__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.k-profile__check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--k-accent);
+}
+
+.k-profile__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.k-profile__actions > * {
+  flex: 1 1 140px;
+  text-align: center;
+  justify-content: center;
+}

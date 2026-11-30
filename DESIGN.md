@@ -118,6 +118,19 @@ En el móvil la barra es siempre plana, pegada arriba y de 60 px: nada de píldo
   enseña lo que dijo el servidor y siempre da salida: **Reintentar** y **Volver**. Desde
   `ErrorMessage`.
 
+## Editar la cuenta (KaosProfile)
+
+La cuenta es una sola para toda la familia (el pasaporte de Kaoticode), así que
+la pantalla de editarla también: `KaosProfile.tsx`, con sus estilos `k-profile*`
+en `kaos.css`. Foto (con la cámara en la esquina), usuario, descripción,
+teléfono, fecha de nacimiento y si el perfil es público; guarda con
+`PATCH /users` de Komunly y la foto va aparte, en `images`.
+
+No sabe de routers ni de clientes HTTP: cada web le pasa su `fetcher` (el suyo,
+con el token ya puesto), su componente de enlace y, en `aside`, lo propio de la
+casa (el saldo, el plan, las insignias). Los campos van a 16 px, como todos los
+de la familia, para que iPhone no haga zoom al enfocarlos.
+
 ## Avisos push (KaosPush)
 
 Al iniciar sesión, todas las webs piden los avisos con la misma tarjeta (`KaosPush.tsx`,
