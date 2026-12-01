@@ -4,9 +4,8 @@
  *
  * Una línea en el layout raíz y la web se viste sola según la fecha (hora de
  * España). Pensado para que se note sin agobiar:
- *  - Lo fijo (siempre): guirnalda colgando justo debajo de la barra de arriba
- *    (o del borde, si no hay barra), luz ambiente del color de la temporada y
- *    borde en las tarjetas con `k-season-glow`.
+ *  - Lo fijo (siempre): luz ambiente del color de la temporada y borde en las
+ *    tarjetas con `k-season-glow`. Sin guirnaldas: afeaban todas las webs.
  *  - Lo que se mueve: corazones y confeti caen suaves; murciélagos, copos de
  *    nieve y fuegos artificiales solo ~9 s al entrar, una vez por visita.
  *  - Nada se mueve en zonas de trabajo (carrito, pago, cuenta, admin…) ni con
@@ -17,7 +16,7 @@
  *   Nochevieja    31 dic – 1 ene   fuegos artificiales
  *   San Valentín  1 – 14 feb       corazones
  *   Carnaval      sáb – mar de Carnaval (según la Pascua)   confeti
- *   Black Friday  lunes – Cyber Monday (solo tiendas)       franja
+ *   Black Friday  lunes – Cyber Monday (solo tiendas)       luz y bordes
  *
  * Además pone `data-kaos-season` en <html> y los colores --k-season-1/2:
  * cualquier tarjeta con la clase `k-season-glow` coge el borde de temporada.
@@ -112,22 +111,15 @@ export interface KaosSeasonProps {
   season?: KaosSeasonId | "off";
   /** Temporadas que celebra esta web. Por defecto todas menos Black Friday (tiendas). */
   seasons?: KaosSeasonId[];
-  /** Franja fina de color arriba del todo. Por defecto, sí. */
+  /** @deprecated Ya no hay guirnalda en ninguna temporada; se ignora. */
   ribbon?: boolean;
   /** Animación (murciélagos, nieve…). Por defecto, sí. */
   particles?: boolean;
   /** Rutas (prefijos) sin animación: se queda solo lo fijo. */
   quiet?: string[];
-  /**
-   * Barra de arriba de la que cuelga la guirnalda (selector CSS). Por defecto
-   * la común (`.k-topbar`) o cualquier cosa con `data-kaos-topbar`; la web
-   * con cabecera propia pasa la suya. Sin barra visible, va arriba del todo.
-   */
+  /** @deprecated Era la barra de la que colgaba la guirnalda; se ignora. */
   under?: string;
 }
-
-/** Barras de las que cuelga la guirnalda si la web no dice otra. */
-export const KAOS_SEASON_UNDER = ".k-topbar, [data-kaos-topbar]";
 
 /** Zonas de trabajo: carrito, pago, cuenta, admin y accesos. */
 export const KAOS_SEASON_QUIET = [
@@ -191,10 +183,8 @@ function markIntro(id: KaosSeasonId): void {
 export default function KaosSeason({
   season,
   seasons = DEFAULT_SEASONS,
-  ribbon = true,
   particles = true,
   quiet = KAOS_SEASON_QUIET,
-  under = KAOS_SEASON_UNDER,
 }: KaosSeasonProps): React.ReactNode {
   const [active, setActive] = useState<KaosSeasonId | null>(null);
   const [calm, setCalm] = useState(false);
@@ -244,7 +234,6 @@ export default function KaosSeason({
 
   return (
     <>
-      {ribbon && <Garland season={active} under={under} />}
       <div className={`k-season-ambient k-season-ambient--${active}`} aria-hidden />
       {intro === "playing" && active === "halloween" && <Bats onDone={endIntro} />}
       {intro === "playing" && active === "navidad" && <Snow onDone={endIntro} />}
@@ -253,109 +242,6 @@ export default function KaosSeason({
       {motion && active === "carnaval" && <Falling kind="confetti" count={22} />}
       {motion && active === "nochevieja" && <Falling kind="confetti" count={10} />}
     </>
-  );
-}
-
-/* ---------------------------------------------------------------------- */
-/* Guirnalda fija arriba: banderines, luces o corazones según la fecha.     */
-/* ---------------------------------------------------------------------- */
-const GARLAND: Record<KaosSeasonId, { kind: "flag" | "bulb" | "heart"; colors: string[] }> = {
-  halloween: { kind: "flag", colors: ["#ff7a1a", "#9b4dff", "#7ed957", "#9b4dff"] },
-  navidad: { kind: "bulb", colors: ["#ff3b4e", "#ffd23f", "#2ecc71", "#4da3ff", "#ff9f1c"] },
-  nochevieja: { kind: "flag", colors: ["#ffd23f", "#f4f1e8", "#c9a227", "#b8bcc6"] },
-  sanvalentin: { kind: "heart", colors: ["#ff4f86", "#ff8fb1", "#c2185b"] },
-  carnaval: { kind: "flag", colors: ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#b76cfd"] },
-  blackfriday: { kind: "flag", colors: ["#ffd400", "#111"] },
-};
-
-/** Un tramo de guirnalda en SVG (se repite en horizontal como fondo). */
-function garlandSvg(kind: "flag" | "bulb" | "heart", colors: string[], dim = false): string {
-  const step = kind === "bulb" ? 27 : kind === "heart" ? 26 : 28;
-  const w = step * colors.length;
-  const shapes = colors
-    .map((c, i) => {
-      const x = i * step;
-      if (kind === "flag") {
-        return `<polygon points="${x + 3},3 ${x + 25},3 ${x + 14},17" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`;
-      }
-      if (kind === "heart") {
-        const cx = x + 13;
-        return `<path transform="translate(${cx - 7} 4)" d="M7 12C-2 6 1-1 7 3c6-4 9 3 0 9z" fill="${c}"/>`;
-      }
-      const cx = x + 13.5;
-      if (dim) {
-        // Capa de parpadeo: apaga una de cada dos bombillas.
-        return i % 2 ? `<ellipse cx="${cx}" cy="11" rx="4.6" ry="6" fill="#2a2a2a" opacity=".75"/>` : "";
-      }
-      return `<ellipse cx="${cx}" cy="11" rx="7" ry="8.5" fill="${c}" opacity=".35" filter="url(#g)"/><ellipse cx="${cx}" cy="11" rx="4.6" ry="6" fill="${c}"/><rect x="${cx - 2.5}" y="2.5" width="5" height="4" rx="1" fill="#3a3a3a"/>`;
-    })
-    .join("");
-  const defs = kind === "bulb" && !dim ? '<defs><filter id="g"><feGaussianBlur stdDeviation="2"/></filter></defs>' : "";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20" viewBox="0 0 ${w} 20">${defs}${shapes}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
-/**
- * Dónde colgar la guirnalda: el borde de abajo de la barra superior visible
- * (la que esté pegada arriba). Se mide al cambiar de tamaño, al hacer scroll
- * (por si la barra no es fija) y cada poco, porque cada página monta la suya.
- * Sin barra, 0: la guirnalda va arriba, bajo la zona del sistema (CSS).
- */
-function useHangFrom(selector: string): number {
-  const [top, setTop] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      let bottom = 0;
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
-        const r = el.getBoundingClientRect();
-        // Solo barras de verdad: visibles y pegadas arriba.
-        if (r.height > 0 && r.width > 0 && r.top <= 4 && r.bottom > bottom) bottom = r.bottom;
-      }
-      const next = Math.max(0, Math.round(bottom));
-      setTop((cur) => (cur === next ? cur : next));
-    };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    const id = window.setInterval(schedule, 700);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, { passive: true, capture: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearInterval(id);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, { capture: true });
-    };
-  }, [selector]);
-  return top;
-}
-
-/**
- * Guirnalda fija: un único elemento con el dibujo repetido (sin animar cada
- * pieza, para que el scroll vaya fino en móvil). Cuelga justo debajo de la
- * barra de arriba, sin taparla. En Navidad, una sola capa encima apaga y
- * enciende la mitad de las luces.
- */
-function Garland({ season, under }: { season: KaosSeasonId; under: string }) {
-  const { kind, colors } = GARLAND[season];
-  const top = useHangFrom(under);
-  return (
-    <div
-      className={`k-season-garland k-season-garland--${kind}${top ? " is-under" : ""}`}
-      style={{ backgroundImage: garlandSvg(kind, colors), ...(top ? { top: `${top}px` } : null) }}
-      title={KAOS_SEASONS[season].label}
-      aria-hidden
-    >
-      {kind === "bulb" && (
-        <span
-          className="k-season-garland__twinkle"
-          style={{ backgroundImage: garlandSvg(kind, colors, true) }}
-        />
-      )}
-    </div>
   );
 }
 

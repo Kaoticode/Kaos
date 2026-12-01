@@ -3239,71 +3239,14 @@ canvas.k-season {
     radial-gradient(40% 30% at 100% 100%, color-mix(in srgb, var(--k-season-1) 12%, transparent), transparent 70%);
 }
 
-/* Guirnalda fija: cordel + dibujo repetido (un solo elemento). */
-/*
- * Cuelga justo debajo de la barra de arriba (KaosSeason la mide y pone `top`
- * con `is-under`), así no tapa ni la marca ni los botones. Sin barra va
- * arriba, pero NO al borde del cristal: en una web instalada en iPhone el
- * sistema dibuja encima la hora y la isla dinámica. Baja lo que ocupe esa zona.
- */
-.k-season-garland {
-  position: fixed;
-  top: env(safe-area-inset-top, 0px);
-  left: 0;
-  right: 0;
-  z-index: 1000;
-  height: 20px;
-  background-repeat: repeat-x;
-  background-position: center top;
-  pointer-events: none;
-  contain: strict;
-}
-
-/* Bajo la barra, el cordel no hace falta: ya cuelga del borde de la barra. */
-.k-season-garland.is-under::before {
-  opacity: 0.6;
-}
-
-.k-season-garland::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--k-season-1) 55%, #222);
-}
-
-.k-season-garland__twinkle {
-  position: absolute;
-  inset: 0;
-  background-repeat: repeat-x;
-  background-position: center top;
-  opacity: 0;
-  will-change: opacity;
-  animation: k-season-twinkle 2.6s steps(1, end) infinite;
-}
-
-@keyframes k-season-twinkle {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .k-season {
     display: none;
-  }
-  .k-season-garland__twinkle {
-    animation: none;
   }
 }
 
 @media print {
   .k-season,
-  .k-season-garland,
   .k-season-ambient {
     display: none;
   }
