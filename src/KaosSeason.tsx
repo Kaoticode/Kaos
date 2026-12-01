@@ -4,9 +4,10 @@
  *
  * Una línea en el layout raíz y la web se viste sola según la fecha (hora de
  * España). Pensado para que se note sin agobiar:
- *  - Lo fijo (siempre): guirnalda colgando justo debajo de la barra de arriba
- *    (o del borde, si no hay barra), luz ambiente del color de la temporada y
- *    borde en las tarjetas con `k-season-glow`.
+ *  - Lo fijo (siempre): guirnalda colgando de la barra de arriba (va DENTRO
+ *    de la barra, así se mueve con ella aunque el móvil rebote al hacer
+ *    scroll; sin barra, arriba del todo), luz ambiente del color de la
+ *    temporada y borde en las tarjetas con `k-season-glow`.
  *  - Lo que se mueve: corazones y confeti caen suaves; murciélagos, copos de
  *    nieve y fuegos artificiales solo ~9 s al entrar, una vez por visita.
  *  - Nada se mueve en zonas de trabajo (carrito, pago, cuenta, admin…) ni con
@@ -26,6 +27,7 @@
  * sanvalentin, carnaval, blackfriday, off).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type KaosSeasonId =
   | "halloween"
@@ -121,7 +123,8 @@ export interface KaosSeasonProps {
   /**
    * Barra de arriba de la que cuelga la guirnalda (selector CSS). Por defecto
    * la común (`.k-topbar`) o cualquier cosa con `data-kaos-topbar`; la web
-   * con cabecera propia pasa la suya. Sin barra visible, va arriba del todo.
+   * con cabecera propia pasa la suya. La guirnalda se pinta DENTRO de esa
+   * barra, colgando de su borde. Sin barra visible, va fija arriba del todo.
    */
   under?: string;
 }
@@ -268,84 +271,96 @@ const GARLAND: Record<KaosSeasonId, { kind: "flag" | "bulb" | "heart"; colors: s
   blackfriday: { kind: "flag", colors: ["#ffd400", "#111"] },
 };
 
-/** Un tramo de guirnalda en SVG (se repite en horizontal como fondo). */
+/** Alto del dibujo de la guirnalda (cable + lo que cuelga). */
+const GARLAND_H = 28;
+
+/**
+ * Un tramo de guirnalda en SVG (se repite en horizontal como fondo): un cable
+ * que se comba entre dos ganchos y, colgando de él, bombillas, banderines o
+ * corazones, cada uno a la altura del cable e inclinado como él.
+ */
 function garlandSvg(kind: "flag" | "bulb" | "heart", colors: string[], dim = false): string {
-  const step = kind === "bulb" ? 27 : kind === "heart" ? 26 : 28;
+  const step = 28;
   const w = step * colors.length;
+  // Cable: parábola con los ganchos arriba (y = 2) y la panza en medio (y = 10).
+  const sag = (x: number) => 2 + 8 * (1 - (2 * x / w - 1) ** 2);
+  const tilt = (x: number) => (Math.atan((-16 * (2 * x / w - 1)) / w) * 180) / Math.PI;
+  const wire = dim ? "" : `<path d="M0 2Q${w / 2} 18 ${w} 2" fill="none" stroke="#1f231f" stroke-width="1.6"/><path d="M0 1.4Q${w / 2} 17.4 ${w} 1.4" fill="none" stroke="#5c6658" stroke-width=".6" opacity=".7"/>`;
   const shapes = colors
     .map((c, i) => {
-      const x = i * step;
+      const x = i * step + step / 2;
+      const y = sag(x);
+      const r = tilt(x) * 0.8;
+      const at = (inner: string) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)})">${inner}</g>`;
       if (kind === "flag") {
-        return `<polygon points="${x + 3},3 ${x + 25},3 ${x + 14},17" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width=".8"/>`;
+        return dim ? "" : at(`<path d="M-11 0H11L0 15Z" fill="${c}" stroke="rgba(0,0,0,.4)" stroke-width=".8"/><path d="M-11 0H11L9 2H-9Z" fill="#fff" opacity=".25"/>`);
       }
       if (kind === "heart") {
-        const cx = x + 13;
-        return `<path transform="translate(${cx - 7} 4)" d="M7 12C-2 6 1-1 7 3c6-4 9 3 0 9z" fill="${c}"/>`;
+        return dim ? "" : at(`<path d="M0 3V5" stroke="#1f231f" stroke-width="1"/><path transform="translate(-7 5)" d="M7 12C-2 6 1-1 7 3c6-4 9 3 0 9z" fill="${c}"/>`);
       }
-      const cx = x + 13.5;
       if (dim) {
         // Capa de parpadeo: apaga una de cada dos bombillas.
-        return i % 2 ? `<ellipse cx="${cx}" cy="11" rx="4.6" ry="6" fill="#2a2a2a" opacity=".75"/>` : "";
+        return i % 2 ? at(`<ellipse cx="0" cy="10.5" rx="4.6" ry="6.2" fill="#262626" opacity=".78"/>`) : "";
       }
-      return `<ellipse cx="${cx}" cy="11" rx="7" ry="8.5" fill="${c}" opacity=".35" filter="url(#g)"/><ellipse cx="${cx}" cy="11" rx="4.6" ry="6" fill="${c}"/><rect x="${cx - 2.5}" y="2.5" width="5" height="4" rx="1" fill="#3a3a3a"/>`;
+      return at(
+        `<ellipse cx="0" cy="11" rx="7.5" ry="9" fill="${c}" opacity=".35" filter="url(#g)"/>` +
+          `<rect x="-2.6" y="0" width="5.2" height="4.6" rx="1" fill="#2e332e"/>` +
+          `<ellipse cx="0" cy="10.5" rx="4.6" ry="6.2" fill="${c}"/>` +
+          `<ellipse cx="-1.6" cy="8.4" rx="1.3" ry="2.2" fill="#fff" opacity=".55"/>`,
+      );
     })
     .join("");
   const defs = kind === "bulb" && !dim ? '<defs><filter id="g"><feGaussianBlur stdDeviation="2"/></filter></defs>' : "";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="20" viewBox="0 0 ${w} 20">${defs}${shapes}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${GARLAND_H}" viewBox="0 0 ${w} ${GARLAND_H}">${defs}${wire}${shapes}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 /**
- * Dónde colgar la guirnalda: el borde de abajo de la barra superior visible
- * (la que esté pegada arriba). Se mide al cambiar de tamaño, al hacer scroll
- * (por si la barra no es fija) y cada poco, porque cada página monta la suya.
- * Sin barra, 0: la guirnalda va arriba, bajo la zona del sistema (CSS).
+ * La barra de la que cuelga la guirnalda: la primera visible pegada arriba.
+ * Se vuelve a buscar cada poco, porque cada página monta la suya.
  */
-function useHangFrom(selector: string): number {
-  const [top, setTop] = useState(0);
+function useBar(selector: string): HTMLElement | null {
+  const [bar, setBar] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      let bottom = 0;
+    const find = () => {
+      let found: HTMLElement | null = null;
       for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
         const r = el.getBoundingClientRect();
-        // Solo barras de verdad: visibles y pegadas arriba.
-        if (r.height > 0 && r.width > 0 && r.top <= 4 && r.bottom > bottom) bottom = r.bottom;
+        if (r.height > 0 && r.width > 0 && r.top <= 4) {
+          found = el;
+          break;
+        }
       }
-      const next = Math.max(0, Math.round(bottom));
-      setTop((cur) => (cur === next ? cur : next));
+      // La guirnalda se coloca respecto a la barra: necesita que no sea `static`.
+      if (found && getComputedStyle(found).position === "static") found.style.position = "relative";
+      setBar((cur) => (cur === found ? cur : found));
     };
-    const schedule = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    const id = window.setInterval(schedule, 700);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, { passive: true, capture: true });
+    find();
+    const id = window.setInterval(find, 700);
+    window.addEventListener("resize", find);
     return () => {
-      cancelAnimationFrame(raf);
       window.clearInterval(id);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", find);
     };
   }, [selector]);
-  return top;
+  return bar;
 }
 
 /**
- * Guirnalda fija: un único elemento con el dibujo repetido (sin animar cada
- * pieza, para que el scroll vaya fino en móvil). Cuelga justo debajo de la
- * barra de arriba, sin taparla. En Navidad, una sola capa encima apaga y
- * enciende la mitad de las luces.
+ * Guirnalda: un único elemento con el dibujo repetido (sin animar cada pieza,
+ * para que el scroll vaya fino en móvil). Con barra, va DENTRO de ella
+ * (portal), colgando de su borde de abajo: se mueve con la barra en todo
+ * momento, también cuando el iPhone rebota al hacer scroll, y nunca la tapa.
+ * Sin barra, fija arriba. En Navidad, una capa encima apaga y enciende la
+ * mitad de las luces.
  */
 function Garland({ season, under }: { season: KaosSeasonId; under: string }) {
   const { kind, colors } = GARLAND[season];
-  const top = useHangFrom(under);
-  return (
+  const bar = useBar(under);
+  const el = (
     <div
-      className={`k-season-garland k-season-garland--${kind}${top ? " is-under" : ""}`}
-      style={{ backgroundImage: garlandSvg(kind, colors), ...(top ? { top: `${top}px` } : null) }}
+      className={`k-season-garland k-season-garland--${kind}${bar ? " is-docked" : ""}`}
+      style={{ backgroundImage: garlandSvg(kind, colors) }}
       title={KAOS_SEASONS[season].label}
       aria-hidden
     >
@@ -357,6 +372,7 @@ function Garland({ season, under }: { season: KaosSeasonId; under: string }) {
       )}
     </div>
   );
+  return bar ? createPortal(el, bar) : el;
 }
 
 /* ---------------------------------------------------------------------- */

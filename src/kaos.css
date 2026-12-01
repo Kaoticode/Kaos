@@ -3239,12 +3239,10 @@ canvas.k-season {
     radial-gradient(40% 30% at 100% 100%, color-mix(in srgb, var(--k-season-1) 12%, transparent), transparent 70%);
 }
 
-/* Guirnalda fija: cordel + dibujo repetido (un solo elemento). */
+/* Guirnalda: cable combado + lo que cuelga, en un solo elemento repetido. */
 /*
- * Cuelga justo debajo de la barra de arriba (KaosSeason la mide y pone `top`
- * con `is-under`), así no tapa ni la marca ni los botones. Sin barra va
- * arriba, pero NO al borde del cristal: en una web instalada en iPhone el
- * sistema dibuja encima la hora y la isla dinámica. Baja lo que ocupe esa zona.
+ * Sin barra: fija arriba, pero NO al borde del cristal (en una web instalada
+ * en iPhone el sistema dibuja encima la hora y la isla dinámica).
  */
 .k-season-garland {
   position: fixed;
@@ -3252,24 +3250,23 @@ canvas.k-season {
   left: 0;
   right: 0;
   z-index: 1000;
-  height: 20px;
+  height: 28px;
   background-repeat: repeat-x;
   background-position: center top;
   pointer-events: none;
   contain: strict;
 }
 
-/* Bajo la barra, el cordel no hace falta: ya cuelga del borde de la barra. */
-.k-season-garland.is-under::before {
-  opacity: 0.6;
-}
-
-.k-season-garland::before {
-  content: "";
+/*
+ * Con barra: va DENTRO de ella (KaosSeason la mete con un portal) y cuelga
+ * de su borde de abajo. Así se mueve con la barra pase lo que pase (scroll,
+ * rebote del iPhone, barra que se esconde) y no la tapa nunca.
+ */
+.k-season-garland.is-docked {
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--k-season-1) 55%, #222);
+  top: 100%;
+  z-index: 1;
+  margin-top: -2px;
 }
 
 .k-season-garland__twinkle {

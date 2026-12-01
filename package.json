@@ -1,6 +1,6 @@
 {
   "name": "@kaoticode/kaos",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "description": "Kaos: componentes y estilos comunes de todas las webs de Kaoticode (dock, barra superior, footer, patrocinadores, avisos…).",
   "license": "UNLICENSED",
   "private": true,
@@ -24,6 +24,7 @@
   ],
   "peerDependencies": {
     "lucide-react": ">=0.400.0 <2",
-    "react": ">=18"
+    "react": ">=18",
+    "react-dom": ">=18"
   }
 }

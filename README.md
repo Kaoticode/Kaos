@@ -67,7 +67,7 @@ Una línea en el layout raíz y cada web se viste sola según la fecha (hora de 
 | Carnaval | sábado – martes de Carnaval (según la Pascua) | Banderines de colores y confeti |
 | Black Friday | lunes – Cyber Monday | Banderines negro y amarillo (solo si la web lo pide) |
 
-Lo fijo: guirnalda colgando justo debajo de la barra de arriba (la mide sola: `.k-topbar` o `[data-kaos-topbar]`; una web con cabecera propia pasa `under=".mi-cabecera"`; sin barra visible, va arriba del todo), luz ambiente del color de la temporada y borde en las tarjetas con `k-season-glow`. Los murciélagos, los copos y los fuegos salen ~9 s una vez por visita; en carrito, pago, cuenta y admin (`KAOS_SEASON_QUIET`, o la prop `quiet`) no se mueve nada. Ponen `--k-season-1` / `--k-season-2` en `<html>`. Las tarjetas con la clase `k-season-glow` cogen el borde de temporada.
+Lo fijo: guirnalda colgando de la barra de arriba. Se pinta DENTRO de la barra (portal), así se mueve con ella aunque el iPhone rebote al hacer scroll y nunca la tapa. Busca `.k-topbar` o `[data-kaos-topbar]`; una web con cabecera propia pasa `under=".mi-cabecera"`; sin barra visible, va fija arriba del todo, luz ambiente del color de la temporada y borde en las tarjetas con `k-season-glow`. Los murciélagos, los copos y los fuegos salen ~9 s una vez por visita; en carrito, pago, cuenta y admin (`KAOS_SEASON_QUIET`, o la prop `quiet`) no se mueve nada. Ponen `--k-season-1` / `--k-season-2` en `<html>`. Las tarjetas con la clase `k-season-glow` cogen el borde de temporada.
 
 ```tsx
 import KaosSeason from "@kaoticode/kaos/KaosSeason";
