@@ -4,15 +4,16 @@
  *
  * Una línea en el layout raíz y la web se viste sola según la fecha (hora de
  * España). Pensado para que se note sin agobiar:
- *  - Lo fijo (siempre): guirnalda arriba, luz ambiente del color de la
- *    temporada y borde en las tarjetas con `k-season-glow`.
- *  - Lo que se mueve: nieve, corazones y confeti caen suaves; murciélagos y
- *    fuegos artificiales solo ~9 s al entrar, una vez por visita.
+ *  - Lo fijo (siempre): guirnalda colgando justo debajo de la barra de arriba
+ *    (o del borde, si no hay barra), luz ambiente del color de la temporada y
+ *    borde en las tarjetas con `k-season-glow`.
+ *  - Lo que se mueve: corazones y confeti caen suaves; murciélagos, copos de
+ *    nieve y fuegos artificiales solo ~9 s al entrar, una vez por visita.
  *  - Nada se mueve en zonas de trabajo (carrito, pago, cuenta, admin…) ni con
  *    «reducir movimiento», y nada captura clics.
  *
  *   Halloween     15 oct – 1 nov   murciélagos volando por la pantalla
- *   Navidad       1 dic – 6 ene    nieve
+ *   Navidad       1 dic – 6 ene    copos de nieve (cristales dibujados)
  *   Nochevieja    31 dic – 1 ene   fuegos artificiales
  *   San Valentín  1 – 14 feb       corazones
  *   Carnaval      sáb – mar de Carnaval (según la Pascua)   confeti
@@ -117,7 +118,16 @@ export interface KaosSeasonProps {
   particles?: boolean;
   /** Rutas (prefijos) sin animación: se queda solo lo fijo. */
   quiet?: string[];
+  /**
+   * Barra de arriba de la que cuelga la guirnalda (selector CSS). Por defecto
+   * la común (`.k-topbar`) o cualquier cosa con `data-kaos-topbar`; la web
+   * con cabecera propia pasa la suya. Sin barra visible, va arriba del todo.
+   */
+  under?: string;
 }
+
+/** Barras de las que cuelga la guirnalda si la web no dice otra. */
+export const KAOS_SEASON_UNDER = ".k-topbar, [data-kaos-topbar]";
 
 /** Zonas de trabajo: carrito, pago, cuenta, admin y accesos. */
 export const KAOS_SEASON_QUIET = [
@@ -184,6 +194,7 @@ export default function KaosSeason({
   ribbon = true,
   particles = true,
   quiet = KAOS_SEASON_QUIET,
+  under = KAOS_SEASON_UNDER,
 }: KaosSeasonProps): React.ReactNode {
   const [active, setActive] = useState<KaosSeasonId | null>(null);
   const [calm, setCalm] = useState(false);
@@ -214,7 +225,7 @@ export default function KaosSeason({
     };
   }, [season, seasonsKey]);
 
-  const hasIntro = active === "halloween" || active === "nochevieja";
+  const hasIntro = active === "halloween" || active === "navidad" || active === "nochevieja";
   const quietHere = !path || isQuietPath(path, quiet);
 
   // La entrada arranca en la primera página «normal» de la visita.
@@ -233,11 +244,11 @@ export default function KaosSeason({
 
   return (
     <>
-      {ribbon && <Garland season={active} />}
+      {ribbon && <Garland season={active} under={under} />}
       <div className={`k-season-ambient k-season-ambient--${active}`} aria-hidden />
       {intro === "playing" && active === "halloween" && <Bats onDone={endIntro} />}
+      {intro === "playing" && active === "navidad" && <Snow onDone={endIntro} />}
       {intro === "playing" && active === "nochevieja" && <Fireworks onDone={endIntro} />}
-      {motion && active === "navidad" && <Falling kind="snow" count={28} />}
       {motion && active === "sanvalentin" && <Falling kind="heart" count={12} />}
       {motion && active === "carnaval" && <Falling kind="confetti" count={22} />}
       {motion && active === "nochevieja" && <Falling kind="confetti" count={10} />}
@@ -285,16 +296,56 @@ function garlandSvg(kind: "flag" | "bulb" | "heart", colors: string[], dim = fal
 }
 
 /**
- * Guirnalda fija: un único elemento con el dibujo repetido (sin animar cada
- * pieza, para que el scroll vaya fino en móvil). En Navidad, una sola capa
- * encima apaga y enciende la mitad de las luces.
+ * Dónde colgar la guirnalda: el borde de abajo de la barra superior visible
+ * (la que esté pegada arriba). Se mide al cambiar de tamaño, al hacer scroll
+ * (por si la barra no es fija) y cada poco, porque cada página monta la suya.
+ * Sin barra, 0: la guirnalda va arriba, bajo la zona del sistema (CSS).
  */
-function Garland({ season }: { season: KaosSeasonId }) {
+function useHangFrom(selector: string): number {
+  const [top, setTop] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      let bottom = 0;
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
+        const r = el.getBoundingClientRect();
+        // Solo barras de verdad: visibles y pegadas arriba.
+        if (r.height > 0 && r.width > 0 && r.top <= 4 && r.bottom > bottom) bottom = r.bottom;
+      }
+      const next = Math.max(0, Math.round(bottom));
+      setTop((cur) => (cur === next ? cur : next));
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(measure);
+    };
+    measure();
+    const id = window.setInterval(schedule, 700);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, { passive: true, capture: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearInterval(id);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, { capture: true });
+    };
+  }, [selector]);
+  return top;
+}
+
+/**
+ * Guirnalda fija: un único elemento con el dibujo repetido (sin animar cada
+ * pieza, para que el scroll vaya fino en móvil). Cuelga justo debajo de la
+ * barra de arriba, sin taparla. En Navidad, una sola capa encima apaga y
+ * enciende la mitad de las luces.
+ */
+function Garland({ season, under }: { season: KaosSeasonId; under: string }) {
   const { kind, colors } = GARLAND[season];
+  const top = useHangFrom(under);
   return (
     <div
-      className={`k-season-garland k-season-garland--${kind}`}
-      style={{ backgroundImage: garlandSvg(kind, colors) }}
+      className={`k-season-garland k-season-garland--${kind}${top ? " is-under" : ""}`}
+      style={{ backgroundImage: garlandSvg(kind, colors), ...(top ? { top: `${top}px` } : null) }}
       title={KAOS_SEASONS[season].label}
       aria-hidden
     >
@@ -309,18 +360,18 @@ function Garland({ season }: { season: KaosSeasonId }) {
 }
 
 /* ---------------------------------------------------------------------- */
-/* Caída suave (nieve, corazones, confeti): solo CSS, posiciones fijas.    */
+/* Caída suave (corazones, confeti): solo CSS, posiciones fijas.           */
 /* ---------------------------------------------------------------------- */
 const CONFETTI = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#ff9f1c", "#b76cfd", "#00c2a8"];
 
-function Falling({ kind, count }: { kind: "snow" | "heart" | "confetti"; count: number }) {
+function Falling({ kind, count }: { kind: "heart" | "confetti"; count: number }) {
   return (
     <div className={`k-season k-season--${kind}`} aria-hidden>
       {Array.from({ length: count }, (_, i) => {
         const style = {
           left: `${(i * 37 + 11) % 100}%`,
           animationDelay: `${-((i * 1.9) % 14)}s`,
-          animationDuration: `${(kind === "snow" ? 10 : 12) + ((i * 7) % 9)}s`,
+          animationDuration: `${12 + ((i * 7) % 9)}s`,
           "--k-s": `${0.6 + ((i * 13) % 10) / 12}`,
           "--k-c": CONFETTI[i % CONFETTI.length],
           "--k-sway": `${((i * 29) % 60) - 30}px`,
@@ -329,6 +380,111 @@ function Falling({ kind, count }: { kind: "snow" | "heart" | "confetti"; count: 
           // biome-ignore lint/suspicious/noArrayIndexKey: partículas decorativas fijas
           <span key={i} className="k-season__p" style={style}>
             {kind === "heart" ? "♥" : null}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Navidad: copos de nieve dibujados, ~9 s al entrar, como los murciélagos. */
+/* ---------------------------------------------------------------------- */
+/** Un brazo del cristal: eje, dos pares de ramas y la punta en flecha. */
+const FLAKE_ARM = "M0 0V-10.5M0-3.6l-2.6-2.4M0-3.6l2.6-2.4M0-6.9l-2-1.9M0-6.9l2-1.9M0-9.4l-1.1-1M0-9.4l1.1-1";
+/** Estrella sencilla: brazos con una sola rama, más fina. */
+const STAR_ARM = "M0 0V-10M0-5.6l-2.4-2.3M0-5.6l2.4-2.3";
+
+const arms = (d: string) =>
+  [0, 60, 120, 180, 240, 300].map((a) => `<path transform="rotate(${a})" d="${d}"/>`).join("");
+
+/**
+ * Las dos formas, una vez, como símbolos: cada copo es un `<use>` (barato) y
+ * no 40 copias del dibujo.
+ */
+const FLAKE_DEFS =
+  `<symbol id="k-flake-crystal" viewBox="-12 -12 24 24"><g fill="none" stroke="#fff" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${arms(FLAKE_ARM)}<path d="M0-2.2 1.9-1.1V1.1L0 2.2-1.9 1.1V-1.1Z" stroke-width="1"/></g></symbol>` +
+  `<symbol id="k-flake-star" viewBox="-12 -12 24 24"><g fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round">${arms(STAR_ARM)}</g><circle r="1.5" fill="#fff"/></symbol>`;
+
+type Flake = {
+  kind: "crystal" | "star" | "dot";
+  left: number;
+  size: number;
+  /** Segundos que tarda en cruzar la pantalla. */
+  dur: number;
+  /** Ya va por aquí al empezar (s): la pantalla arranca con nieve, no vacía. */
+  ahead: number;
+  /** Vueltas de la animación: las justas para acabar pasados ~9 s. */
+  loops: number;
+  sway: number;
+  spin: number;
+  alpha: number;
+};
+
+/** Copos fijos para cada carga (posición, tamaño, giro), sin `Math.random` en el render. */
+function makeFlakes(count: number, stay: number): Flake[] {
+  return Array.from({ length: count }, (_, i) => {
+    const r = (n: number) => ((i * n + 7) % 97) / 97;
+    const depth = r(31); // 0 lejos · 1 cerca
+    const kind: Flake["kind"] = i % 5 === 0 ? "dot" : i % 5 === 1 || i % 5 === 3 ? "crystal" : "star";
+    const size = kind === "dot" ? 4 + depth * 6 : 9 + depth * 15;
+    // Los de cerca caen antes: así hay profundidad sin ningún desenfoque.
+    const dur = 7.5 - depth * 2.5 + r(13) * 1.2;
+    const ahead = r(53) * dur;
+    return {
+      kind,
+      left: (i * 37 + 11) % 100,
+      size,
+      dur,
+      ahead,
+      // Redondeando, unos acaban un poco antes y otros un poco después: la
+      // nevada amaina poco a poco en vez de cortarse de golpe.
+      loops: Math.max(1, Math.round((stay / 1000 + ahead) / dur)),
+      sway: Math.round((r(29) - 0.5) * 70),
+      spin: (i % 2 ? 1 : -1) * (120 + Math.round(r(17) * 240)),
+      alpha: 0.55 + depth * 0.4,
+    };
+  });
+}
+
+/**
+ * Nieve de verdad durante ~9 s: cristales de seis brazos, estrellas y copos
+ * redondos, a tres profundidades (los de cerca, más grandes, más rápidos y más
+ * blancos). Solo CSS: cada copo da las vueltas justas para salir por abajo
+ * hacia los ~9 s, así que la nevada amaina sola, sin cortes.
+ */
+function Snow({ amount = 42, stay = 9000, onDone }: { amount?: number; stay?: number; onDone: () => void }) {
+  const [flakes] = useState(() => makeFlakes(amount, stay));
+  useEffect(() => {
+    const end = Math.max(...flakes.map((f) => f.loops * f.dur - f.ahead));
+    const t = window.setTimeout(onDone, end * 1000 + 300);
+    return () => window.clearTimeout(t);
+  }, [flakes, onDone]);
+
+  return (
+    <div className="k-season k-season--snow" aria-hidden>
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: dibujo propio, fijo */}
+      <svg className="k-season__defs" aria-hidden dangerouslySetInnerHTML={{ __html: FLAKE_DEFS }} />
+      {flakes.map((f, i) => {
+        const style = {
+          left: `${f.left}%`,
+          width: `${f.size}px`,
+          height: `${f.size}px`,
+          opacity: f.alpha,
+          animationDuration: `${f.dur}s`,
+          animationDelay: `${-f.ahead}s`,
+          animationIterationCount: f.loops,
+          "--k-sway": `${f.sway}px`,
+          "--k-spin": `${f.spin}deg`,
+        } as React.CSSProperties;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: copos decorativos fijos
+          <span key={i} className={`k-season__flake is-${f.kind}`} style={style}>
+            {f.kind !== "dot" && (
+              <svg viewBox="-12 -12 24 24">
+                <use href={`#k-flake-${f.kind}`} />
+              </svg>
+            )}
           </span>
         );
       })}
