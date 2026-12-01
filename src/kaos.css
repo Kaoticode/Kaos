@@ -3092,14 +3092,6 @@ canvas.k-season {
   animation: k-season-fall linear infinite;
 }
 
-.k-season--snow .k-season__p {
-  width: calc(6px * var(--k-s));
-  height: calc(6px * var(--k-s));
-  border-radius: 50%;
-  background: #fff;
-  opacity: 0.85;
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
-}
 
 .k-season--heart .k-season__p {
   animation-name: k-season-drift;
@@ -3139,6 +3131,71 @@ canvas.k-season {
   }
   to {
     transform: translate3d(calc(var(--k-sway) * -0.5), 112vh, 0) rotate(10deg);
+  }
+}
+
+/*
+ * Navidad: copos dibujados (cristales de seis brazos, estrellas y copos
+ * redondos). Entran con la pantalla ya nevada y se van cayendo por abajo.
+ * Un contorno azulado muy suave los deja ver también en webs claras.
+ */
+.k-season--snow {
+  animation: k-season-in 0.9s ease-out both;
+}
+
+.k-season__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.k-season__flake {
+  position: absolute;
+  top: -40px;
+  will-change: transform;
+  animation-name: k-season-snow;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+.k-season__flake svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px rgba(120, 170, 255, 0.55));
+}
+
+.k-season__flake.is-dot {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 38%, rgba(255, 255, 255, 0.55) 55%, transparent 72%);
+}
+
+@keyframes k-season-snow {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(var(--k-sway), 28vh, 0) rotate(calc(var(--k-spin) * 0.25));
+  }
+  50% {
+    transform: translate3d(0, 56vh, 0) rotate(calc(var(--k-spin) * 0.5));
+  }
+  75% {
+    transform: translate3d(calc(var(--k-sway) * -0.8), 84vh, 0) rotate(calc(var(--k-spin) * 0.75));
+  }
+  to {
+    transform: translate3d(0, calc(100vh + 60px), 0) rotate(var(--k-spin));
+  }
+}
+
+@keyframes k-season-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -3182,11 +3239,12 @@ canvas.k-season {
     radial-gradient(40% 30% at 100% 100%, color-mix(in srgb, var(--k-season-1) 12%, transparent), transparent 70%);
 }
 
-/* Guirnalda fija arriba del todo: cordel + dibujo repetido (un solo elemento). */
+/* Guirnalda fija: cordel + dibujo repetido (un solo elemento). */
 /*
- * La guirnalda va pegada arriba, pero NO al borde del cristal: en una web
- * instalada en iPhone el sistema dibuja encima la hora y la isla dinámica, y
- * la guirnalda se quedaba debajo, sin verse. Baja lo que ocupe esa zona.
+ * Cuelga justo debajo de la barra de arriba (KaosSeason la mide y pone `top`
+ * con `is-under`), así no tapa ni la marca ni los botones. Sin barra va
+ * arriba, pero NO al borde del cristal: en una web instalada en iPhone el
+ * sistema dibuja encima la hora y la isla dinámica. Baja lo que ocupe esa zona.
  */
 .k-season-garland {
   position: fixed;
@@ -3199,6 +3257,11 @@ canvas.k-season {
   background-position: center top;
   pointer-events: none;
   contain: strict;
+}
+
+/* Bajo la barra, el cordel no hace falta: ya cuelga del borde de la barra. */
+.k-season-garland.is-under::before {
+  opacity: 0.6;
 }
 
 .k-season-garland::before {
