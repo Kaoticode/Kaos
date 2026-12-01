@@ -3183,9 +3183,14 @@ canvas.k-season {
 }
 
 /* Guirnalda fija arriba del todo: cordel + dibujo repetido (un solo elemento). */
+/*
+ * La guirnalda va pegada arriba, pero NO al borde del cristal: en una web
+ * instalada en iPhone el sistema dibuja encima la hora y la isla dinámica, y
+ * la guirnalda se quedaba debajo, sin verse. Baja lo que ocupe esa zona.
+ */
 .k-season-garland {
   position: fixed;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   left: 0;
   right: 0;
   z-index: 1000;
