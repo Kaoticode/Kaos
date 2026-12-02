@@ -1,4 +1,6 @@
-# Al publicar una versión de Kaos, abre una PR en cada web para usarla.
+# Al publicar una versión de Kaos, abre una PR en cada web y la deja
+# fusionándose sola. Va a `develop` en las webs que la tengan (es su rama de
+# integración) y directa a `main` en las que no.
 name: Actualizar las webs
 
 on:
@@ -20,25 +22,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { repo: Kaoticode/komunly, base: develop, pm: pnpm }
-          - { repo: Kaoticode/LaKancha, base: develop, pm: pnpm }
-          - { repo: Kaoticode/klickum, base: develop, pm: pnpm }
-          - { repo: Kaoticode/kallate, base: main, pm: pnpm }
-          - { repo: Kaoticode/infoodmacion-web, base: main, pm: pnpm }
-          - { repo: Kaoticode/kaoticlub, base: main, pm: pnpm }
-          - { repo: Kaoticode/respetao, base: main, pm: pnpm }
-          - { repo: Kaoticode/lakarta, base: main, pm: pnpm }
-          - { repo: Kaoticode/kaoticode-web, base: main, pm: pnpm }
-          - { repo: Kaoticode/kostumbres, base: main, pm: npm }
-          - { repo: KOMPETENCIA/web, base: main, pm: bun }
+          - { repo: Kaoticode/komunly, pm: pnpm }
+          - { repo: Kaoticode/LaKancha, pm: pnpm }
+          - { repo: Kaoticode/klickum, pm: pnpm }
+          - { repo: Kaoticode/kallate, pm: pnpm }
+          - { repo: Kaoticode/infoodmacion-web, pm: pnpm }
+          - { repo: Kaoticode/kaoticlub, pm: pnpm }
+          - { repo: Kaoticode/respetao, pm: pnpm }
+          - { repo: Kaoticode/lakarta, pm: pnpm }
+          - { repo: Kaoticode/kaoticode-web, pm: pnpm }
+          - { repo: Kaoticode/kostumbres, pm: npm }
+          - { repo: KOMPETENCIA/web, pm: bun }
     env:
       VERSION: ${{ github.event.release.tag_name || inputs.version }}
       GH_TOKEN: ${{ secrets.KAOS_SYNC_TOKEN }}
     steps:
-      - name: Clonar la web
+      - name: Clonar la web por su rama de integración
         run: |
-          git clone --depth 1 --branch "${{ matrix.base }}" \
-            "https://x-access-token:${GH_TOKEN}@github.com/${{ matrix.repo }}.git" web
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ matrix.repo }}.git"
+          # `develop` donde la haya; donde no, a `main` de una.
+          base=main
+          if git ls-remote --exit-code --heads "$url" develop >/dev/null 2>&1; then base=develop; fi
+          echo "BASE=$base" >> "$GITHUB_ENV"
+          echo "La PR irá contra $base"
+          git clone --depth 1 --branch "$base" "$url" web
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -57,17 +64,54 @@ jobs:
             npm) npm install "@kaoticode/kaos@${spec}" --ignore-scripts ;;
             bun) bun add "@kaoticode/kaos@${spec}" ;;
           esac
-      - name: Abrir la PR
+      - name: Abrir la PR y dejarla fusionándose sola
         working-directory: web
         run: |
           if git diff --quiet; then echo "Ya estaba en ${VERSION}"; exit 0; fi
           branch="kaos/${VERSION}"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
           git config user.name "kaos-bot"
           git config user.email "kaos-bot@users.noreply.github.com"
           git checkout -b "$branch"
           git commit -am "Kaos ${VERSION}"
           git push -f origin "$branch"
-          gh pr create --repo "${{ matrix.repo }}" --base "${{ matrix.base }}" --head "$branch" \
+          gh pr create --repo "${{ matrix.repo }}" --base "${BASE}" --head "$branch" \
             --title "Kaos ${VERSION}" \
-            --body "Actualiza los componentes comunes de Kaoticode a [${VERSION}](https://github.com/Kaoticode/kaos/releases/tag/${VERSION}). Revisa la vista previa de Vercel y fusiona." \
+            --body "Actualiza los componentes comunes de Kaoticode a [${VERSION}](https://github.com/Kaoticode/kaos/releases/tag/${VERSION}). Se fusiona sola en cuanto los checks estén en verde." \
             || echo "La PR ya existía"
+          # Que la web admita auto-merge, para no tener que ir activándolo a
+          # mano repo por repo. Si el token no es admin ahí, da igual: abajo
+          # está el plan B.
+          gh api -X PATCH "repos/${{ matrix.repo }}" -F allow_auto_merge=true >/dev/null 2>&1 \
+            || echo "Sin permiso para activar auto-merge en ${{ matrix.repo }}: se fusionará al momento"
+          # Que entre sola: con auto-merge espera a los checks (si una web
+          # rompe, su PR se queda abierta y las demás entran igual); si no se
+          # pudo activar, se fusiona al momento.
+          gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch --auto \
+            || gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch
+
+      # Las webs con `develop` llevan lo de ahí a producción con una PR
+      # aparte. Se espera a que la de Kaos esté dentro para que esta la
+      # incluya; OJO: sube TODO lo que haya en `develop`, no solo Kaos.
+      - name: Subir develop a main
+        if: env.BASE == 'develop' && env.BRANCH != ''
+        run: |
+          estado=NO
+          for _ in $(seq 1 40); do
+            estado=$(gh pr view "${BRANCH}" --repo "${{ matrix.repo }}" --json state --jq .state 2>/dev/null || echo NO)
+            [ "$estado" = "MERGED" ] && break
+            sleep 30
+          done
+          if [ "$estado" != "MERGED" ]; then
+            echo "La PR de Kaos sigue sin entrar en develop (${estado}): no subo nada a main."
+            exit 0
+          fi
+          # Por API: este paso no corre dentro de un clon de la web.
+          gh api -X POST "repos/${{ matrix.repo }}/pulls" \
+            -f title="Kaos ${VERSION} a producción" -f head=develop -f base=main \
+            -f body='Sube a main lo que hay en develop, con Kaos '"${VERSION}"' dentro.' >/dev/null \
+            || echo "Ya había una PR de develop a main (o no hay nada que subir)"
+          # Con merge commit, como el resto de subidas a producción.
+          gh pr merge develop --repo "${{ matrix.repo }}" --merge --auto \
+            || gh pr merge develop --repo "${{ matrix.repo }}" --merge \
+            || echo "Nada que subir a main"

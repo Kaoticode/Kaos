@@ -14,7 +14,21 @@ este paquete (y `brand.ts`, que sí es de cada web).
 2. Crea una versión: en GitHub → *Releases* → *Draft a new release*, etiqueta
    nueva (`v1.0.1`, `v1.1.0`…) y *Publish*.
 3. El workflow **«Actualizar las webs»** abre una PR en cada web con la versión
-   nueva. Revísala (Vercel deja una vista previa) y fusiónala.
+   nueva y **la deja fusionándose sola**: va a `develop` en las webs que la
+   tengan y directa a `main` en las que no. Con auto-merge espera a que los
+   checks estén en verde (Vercel incluido), así que si una web rompe, esa PR
+   se queda abierta y las demás entran igual.
+4. En las webs con `develop`, cuando esa PR ya está dentro el workflow abre y
+   fusiona **`develop → main`**, así que la versión llega hasta producción sin
+   tocar nada. Cuidado con esto: esa segunda PR sube TODO lo que haya en
+   `develop`, no solo Kaos. Si sueles dejar trabajo a medias ahí, quita el
+   paso «Subir develop a main».
+
+No hay que preparar nada en cada web: el propio workflow le activa el
+auto-merge (**Settings → General → Pull Requests → Allow auto-merge**) antes de
+fusionar. Si el token no tiene permiso de administración en esa web, la PR se
+fusiona al momento, sin esperar a los checks. Si la rama base exige aprobación,
+la PR se queda esperando: el bot no puede aprobar su propia PR.
 
 El workflow necesita el secreto `KAOS_SYNC_TOKEN` (ver más abajo).
 
@@ -43,8 +57,11 @@ Los iconos de las apps siguen en `public/kaos/apps/` de cada web.
 
 ## Secreto `KAOS_SYNC_TOKEN`
 
-Token de GitHub (*fine-grained*) con acceso a los repos de las webs y permisos
-**Contents: Read and write** y **Pull requests: Read and write**. Se guarda en
+Token de GitHub con acceso a los repos de las webs y permisos **Contents: Read
+and write** y **Pull requests: Read and write** (hace falta escribir y fusionar).
+Ojo: un token *fine-grained* solo vale para UN propietario y la lista mezcla
+`Kaoticode` con `KOMPETENCIA`, así que o es un token clásico con ámbito `repo`
+o hacen falta dos y repartirlos en el workflow. Se guarda en
 este repo: *Settings → Secrets and variables → Actions → New repository secret*.
 
 Componentes: `KaosDock`, `KaosTopBar`, `KaosFooter`, `KaosSponsors`, `KaosFeedback`,
