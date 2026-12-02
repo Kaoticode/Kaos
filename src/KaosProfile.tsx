@@ -4,7 +4,8 @@
  * La cuenta es una sola para toda la familia (el pasaporte de Komunly), así
  * que el formulario también: foto, usuario, descripción, teléfono, fecha de
  * nacimiento y si el perfil es público. Antes cada web tenía su copia, con sus
- * campos y sus textos; ahora se cambia aquí y cambia en todas.
+ * campos y sus textos; ahora se cambia aquí y cambia en todas. También el
+ * país (lo usan las promociones por país de Komunly).
  *
  * No sabe de routers ni de clientes HTTP: la web le pasa su propio `fetcher`
  * (que ya habla con Komunly con el token puesto) y, si quiere, su componente
@@ -12,6 +13,7 @@
  */
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { Camera } from "lucide-react";
+import { countryOptions } from "./KaosCountries";
 
 /** La cuenta tal y como la devuelve Komunly en `GET /auth/me`. */
 export interface KaosAccount {
@@ -20,6 +22,8 @@ export interface KaosAccount {
   description?: string | null;
   phone?: string | null;
   birthdate?: string | null;
+  /** País ISO alfa-2 («ES»). */
+  country?: string | null;
   isPublic?: boolean;
   balance?: number | string;
   profilePicture?: { url?: string } | string | null;
@@ -63,7 +67,8 @@ function Ancla({ href, className, children }: { href: string; className?: string
 export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancelHref, link }: KaosProfileProps) {
   const Link = link ?? Ancla;
   const [account, setAccount] = useState<KaosAccount | null>(null);
-  const [form, setForm] = useState({ username: "", description: "", phone: "", birthDate: "", isPublic: false });
+  const [form, setForm] = useState({ username: "", description: "", phone: "", birthDate: "", country: "", isPublic: false });
+  const [paises] = useState(countryOptions);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [fotoBusy, setFotoBusy] = useState(false);
@@ -80,6 +85,7 @@ export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancel
       description: acc.description ?? "",
       phone: acc.phone ?? "",
       birthDate: (acc.birthdate ?? "").slice(0, 10),
+      country: acc.country ?? "",
       isPublic: !!acc.isPublic,
     });
     return acc;
@@ -107,6 +113,7 @@ export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancel
           description: form.description,
           phone: form.phone,
           birthDate: form.birthDate || undefined,
+          country: form.country,
           isPublic: String(form.isPublic),
         }),
       });
@@ -175,6 +182,17 @@ export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancel
           <input type="date" value={form.birthDate} disabled={saving} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
         </label>
       </div>
+      <label className="k-profile__field">
+        <span>País</span>
+        <select value={form.country} disabled={saving} onChange={(e) => setForm({ ...form, country: e.target.value })}>
+          <option value="">Sin indicar</option>
+          {paises.map((p) => (
+            <option key={p.code} value={p.code}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="k-profile__check">
         <input type="checkbox" checked={form.isPublic} disabled={saving} onChange={(e) => setForm({ ...form, isPublic: e.target.checked })} />
         <span>¿Quieres que tu perfil sea público?</span>

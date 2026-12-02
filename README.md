@@ -69,6 +69,12 @@ Componentes: `KaosDock`, `KaosTopBar`, `KaosFooter`, `KaosSponsors`, `KaosFeedba
 `KaosShare` (botón de compartir: hoja nativa del móvil o panel con WhatsApp,
 Telegram, X, Facebook, correo y copiar enlace).
 
+El pasaporte (`KaosPassport`) pide también el **país** al crear la cuenta
+(`KaosSignUpData.country`, ISO alfa-2): sale solo del prefijo del teléfono o del
+idioma del navegador y se puede cambiar. Cada web lo manda a su registro tal
+cual; Komunly lo usa para las promociones por país. `KaosProfile` deja
+cambiarlo, y la lista de países está en `KaosCountries`.
+
 Las normas de diseño están en [DESIGN.md](DESIGN.md).
 
 ## KaosSeason · temáticas de temporada

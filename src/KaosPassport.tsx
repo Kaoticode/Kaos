@@ -18,6 +18,7 @@ import {
   KeyRound,
   Lock,
   LogIn,
+  Globe2,
   Mail,
   Phone,
   User,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { KAOS_PASSPORT_APPS, KAOTICODE, kaosAppIcon } from "./KaosApps";
+import { countryFromBrowser, countryFromPhone, countryOptions } from "./KaosCountries";
 
 export interface KaosSignUpData {
   username: string;
@@ -33,6 +35,12 @@ export interface KaosSignUpData {
   phone: string;
   /** AAAA-MM-DD */
   birthDate: string;
+  /**
+   * País (ISO 3166-1 alfa-2, «ES»). Sale solo del prefijo del teléfono o del
+   * idioma del navegador y se puede cambiar. Komunly lo usa para las
+   * promociones por país: mándalo a la API de registro tal cual.
+   */
+  country: string;
   password: string;
   /**
    * Acepta recibir novedades y ofertas por correo de las apps de Kaoticode.
@@ -350,6 +358,10 @@ function SignUp({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<SignUpErrors>({});
+  // País: sigue al prefijo del teléfono hasta que la persona lo elige a mano.
+  const [country, setCountry] = useState(() => countryFromBrowser() ?? "ES");
+  const [countryTouched, setCountryTouched] = useState(false);
+  const [options] = useState(countryOptions);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -360,6 +372,7 @@ function SignUp({
       email: v("email").trim().toLowerCase(),
       phone: v("phone").replace(/[^\d+]/g, ""),
       birthDate: v("birthDate"),
+      country: v("country"),
       password: v("password"),
       marketingConsent: fd.get("marketingConsent") === "on",
     };
@@ -373,6 +386,7 @@ function SignUp({
     if (data.phone.replace(/\D/g, "").length < 8)
       next.phone = "Teléfono con prefijo, p. ej. +34 600 000 000";
     if (!data.birthDate) next.birthDate = "Fecha de nacimiento requerida";
+    if (!/^[A-Z]{2}$/.test(data.country)) next.country = "Elige tu país";
     if (!PASSWORD_RE.test(data.password)) next.password = PASSWORD_HINT;
     if (v("confirm") !== data.password)
       next.confirm = "Las contraseñas no coinciden";
@@ -420,7 +434,31 @@ function SignUp({
           defaultValue="+34 "
           placeholder="Teléfono"
           autoComplete="tel"
+          onChange={(e) => {
+            if (countryTouched) return;
+            const c = countryFromPhone(e.currentTarget.value);
+            if (c) setCountry(c);
+          }}
         />
+      </Field>
+      <Field icon={<Globe2 size={18} />} error={errors.country}>
+        <select
+          className="k-pass__input k-pass__select"
+          name="country"
+          aria-label="País"
+          autoComplete="country"
+          value={country}
+          onChange={(e) => {
+            setCountry(e.currentTarget.value);
+            setCountryTouched(true);
+          }}
+        >
+          {options.map((o) => (
+            <option key={o.code} value={o.code}>
+              {o.label}
+            </option>
+          ))}
+        </select>
       </Field>
       <Field icon={<Cake size={18} />} error={errors.birthDate}>
         <input

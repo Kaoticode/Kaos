@@ -2448,6 +2448,17 @@ body:has(.k-topbar--desktop) {
   color: var(--k-text-3);
 }
 
+/* País: un select con el aspecto de los demás campos. */
+.k-pass__select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.k-pass__select option {
+  color: #111;
+}
+
 .k-pass__eye {
   display: grid;
   padding: 4px;
@@ -3560,6 +3571,7 @@ canvas.k-season {
  * enfocar el campo y deja la página descolocada.
  */
 .k-profile__field input,
+.k-profile__field select,
 .k-profile__field textarea {
   width: 100%;
   box-sizing: border-box;
@@ -3579,12 +3591,14 @@ canvas.k-season {
 }
 
 .k-profile__field input:focus,
+.k-profile__field select:focus,
 .k-profile__field textarea:focus {
   outline: none;
   border-color: var(--k-accent);
 }
 
 .k-profile__field input:disabled,
+.k-profile__field select:disabled,
 .k-profile__field textarea:disabled {
   opacity: 0.6;
 }
