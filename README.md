@@ -19,10 +19,11 @@ este paquete (y `brand.ts`, que sí es de cada web).
    checks estén en verde (Vercel incluido), así que si una web rompe, esa PR
    se queda abierta y las demás entran igual.
 
-Para que se fusionen solas, cada web necesita **Settings → General → Pull
-Requests → Allow auto-merge** marcado; si no lo tiene, su PR se fusiona al
-momento, sin esperar a los checks. Si la rama base exige aprobación, la PR se
-queda esperando: el bot no puede aprobar su propia PR.
+No hay que preparar nada en cada web: el propio workflow le activa el
+auto-merge (**Settings → General → Pull Requests → Allow auto-merge**) antes de
+fusionar. Si el token no tiene permiso de administración en esa web, la PR se
+fusiona al momento, sin esperar a los checks. Si la rama base exige aprobación,
+la PR se queda esperando: el bot no puede aprobar su propia PR.
 
 El workflow necesita el secreto `KAOS_SYNC_TOKEN` (ver más abajo).
 

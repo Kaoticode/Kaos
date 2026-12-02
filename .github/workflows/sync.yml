@@ -78,8 +78,13 @@ jobs:
             --title "Kaos ${VERSION}" \
             --body "Actualiza los componentes comunes de Kaoticode a [${VERSION}](https://github.com/Kaoticode/kaos/releases/tag/${VERSION}). Se fusiona sola en cuanto los checks estén en verde." \
             || echo "La PR ya existía"
+          # Que la web admita auto-merge, para no tener que ir activándolo a
+          # mano repo por repo. Si el token no es admin ahí, da igual: abajo
+          # está el plan B.
+          gh api -X PATCH "repos/${{ matrix.repo }}" -F allow_auto_merge=true >/dev/null 2>&1 \
+            || echo "Sin permiso para activar auto-merge en ${{ matrix.repo }}: se fusionará al momento"
           # Que entre sola: con auto-merge espera a los checks (si una web
-          # rompe, su PR se queda abierta y las demás entran igual); si el
-          # repo no tiene auto-merge, se fusiona al momento.
+          # rompe, su PR se queda abierta y las demás entran igual); si no se
+          # pudo activar, se fusiona al momento.
           gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch --auto \
             || gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch
