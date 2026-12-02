@@ -18,6 +18,11 @@ este paquete (y `brand.ts`, que sí es de cada web).
    tengan y directa a `main` en las que no. Con auto-merge espera a que los
    checks estén en verde (Vercel incluido), así que si una web rompe, esa PR
    se queda abierta y las demás entran igual.
+4. En las webs con `develop`, cuando esa PR ya está dentro el workflow abre y
+   fusiona **`develop → main`**, así que la versión llega hasta producción sin
+   tocar nada. Cuidado con esto: esa segunda PR sube TODO lo que haya en
+   `develop`, no solo Kaos. Si sueles dejar trabajo a medias ahí, quita el
+   paso «Subir develop a main».
 
 No hay que preparar nada en cada web: el propio workflow le activa el
 auto-merge (**Settings → General → Pull Requests → Allow auto-merge**) antes de

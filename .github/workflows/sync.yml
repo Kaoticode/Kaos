@@ -69,6 +69,7 @@ jobs:
         run: |
           if git diff --quiet; then echo "Ya estaba en ${VERSION}"; exit 0; fi
           branch="kaos/${VERSION}"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
           git config user.name "kaos-bot"
           git config user.email "kaos-bot@users.noreply.github.com"
           git checkout -b "$branch"
@@ -88,3 +89,29 @@ jobs:
           # pudo activar, se fusiona al momento.
           gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch --auto \
             || gh pr merge "$branch" --repo "${{ matrix.repo }}" --squash --delete-branch
+
+      # Las webs con `develop` llevan lo de ahí a producción con una PR
+      # aparte. Se espera a que la de Kaos esté dentro para que esta la
+      # incluya; OJO: sube TODO lo que haya en `develop`, no solo Kaos.
+      - name: Subir develop a main
+        if: env.BASE == 'develop' && env.BRANCH != ''
+        run: |
+          estado=NO
+          for _ in $(seq 1 40); do
+            estado=$(gh pr view "${BRANCH}" --repo "${{ matrix.repo }}" --json state --jq .state 2>/dev/null || echo NO)
+            [ "$estado" = "MERGED" ] && break
+            sleep 30
+          done
+          if [ "$estado" != "MERGED" ]; then
+            echo "La PR de Kaos sigue sin entrar en develop (${estado}): no subo nada a main."
+            exit 0
+          fi
+          # Por API: este paso no corre dentro de un clon de la web.
+          gh api -X POST "repos/${{ matrix.repo }}/pulls" \
+            -f title="Kaos ${VERSION} a producción" -f head=develop -f base=main \
+            -f body='Sube a main lo que hay en develop, con Kaos '"${VERSION}"' dentro.' >/dev/null \
+            || echo "Ya había una PR de develop a main (o no hay nada que subir)"
+          # Con merge commit, como el resto de subidas a producción.
+          gh pr merge develop --repo "${{ matrix.repo }}" --merge --auto \
+            || gh pr merge develop --repo "${{ matrix.repo }}" --merge \
+            || echo "Nada que subir a main"
