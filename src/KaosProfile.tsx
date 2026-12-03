@@ -186,7 +186,7 @@ export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancel
           <p className="k-profile__name">{account?.username}</p>
           {aside?.(account)}
         </div>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void cambiarFoto(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void cambiarFoto(e.target.files?.[0])} />
       </div>
 
       <label className="k-profile__field">

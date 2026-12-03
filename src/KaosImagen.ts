@@ -22,13 +22,24 @@ export interface OpcionesImagen {
 const EXT_IMAGEN = /\.(jpe?g|png|webp|gif|avif|heic|heif|bmp|tiff?)$/i;
 const EXT_HEIC = /\.(heic|heif)$/i;
 
-/** ¿Es una imagen? (mira el tipo y, si no viene, la extensión). */
+/** ¿Es una imagen? (mira el tipo y, si no viene o es genérico, la extensión). */
 export function esImagen(file: File): boolean {
-  if (file.type) return file.type.startsWith("image/");
-  return EXT_IMAGEN.test(file.name);
+  if (file.type.startsWith("image/")) return true;
+  if (file.type && file.type !== "application/octet-stream") return false;
+  return EXT_IMAGEN.test(file.name) || !/\.[a-z0-9]{2,5}$/i.test(file.name);
 }
 
-const esHeic = (file: File) => /hei[cf]/i.test(file.type) || EXT_HEIC.test(file.name);
+/** HEIC/HEIF por el tipo, la extensión o el contenido («ftypheic», «ftypmif1»…). */
+async function esHeic(file: File): Promise<boolean> {
+  if (/hei[cf]/i.test(file.type) || EXT_HEIC.test(file.name)) return true;
+  try {
+    const b = new Uint8Array(await file.slice(4, 12).arrayBuffer());
+    const t = String.fromCharCode(...b);
+    return t.startsWith("ftyp") && /^(hei[cmsx]|hev[cmsx]|mif1|msf1)$/.test(t.slice(4));
+  } catch {
+    return false;
+  }
+}
 
 type Abierta = { img: CanvasImageSource; w: number; h: number; cerrar: () => void };
 
@@ -100,7 +111,7 @@ export async function imagenSubible(file: File, opciones: OpcionesImagen = {}): 
   if (valeTipo && file.size <= Math.min(maxBytes, 1024 * 1024)) return file;
 
   let im = await abrir(file);
-  if (!im && esHeic(file)) {
+  if (!im && (await esHeic(file))) {
     const heic2any = await cargarHeic();
     if (heic2any) {
       try {
