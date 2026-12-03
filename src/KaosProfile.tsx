@@ -55,6 +55,57 @@ export function kaosAvatarUrl(pic: KaosAccount["profilePicture"]): string {
 }
 
 const MAX_FOTO = 5 * 1024 * 1024;
+/** Lado mayor de la foto que se sube (un avatar no necesita más). */
+const LADO_FOTO = 1600;
+
+/** Abre una imagen en el navegador (null si no sabe leerla, p. ej. HEIC en algunos móviles). */
+async function abrirImagen(file: File): Promise<{ img: CanvasImageSource; w: number; h: number; cerrar: () => void } | null> {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    return { img: bmp, w: bmp.width, h: bmp.height, cerrar: () => bmp.close() };
+  } catch {
+    /* sigue con <img> */
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { img, w: img.naturalWidth, h: img.naturalHeight, cerrar: () => URL.revokeObjectURL(url) };
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+}
+
+/**
+ * Komunly solo acepta JPG y PNG, y la galería del móvil da a menudo WEBP
+ * (capturas, fotos de WhatsApp), HEIC (cámaras) o fotos enormes. Lo que no
+ * sea un JPG/PNG pequeño se pasa aquí a JPG, con el lado mayor a LADO_FOTO.
+ */
+export async function kaosFotoSubible(file: File): Promise<File | null> {
+  const tipo = file.type.toLowerCase();
+  if ((tipo === "image/jpeg" || tipo === "image/png") && file.size <= MAX_FOTO) return file;
+  const im = await abrirImagen(file);
+  if (!im || !im.w || !im.h) return null;
+  try {
+    const k = Math.min(1, LADO_FOTO / Math.max(im.w, im.h));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(im.w * k);
+    canvas.height = Math.round(im.h * k);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#fff"; // lo transparente (PNG/WEBP) no queda negro
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(im.img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.88));
+    if (!blob) return null;
+    const nombre = (file.name.replace(/\.[^.]*$/, "") || "foto") + ".jpg";
+    return new File([blob], nombre, { type: "image/jpeg" });
+  } finally {
+    im.cerrar();
+  }
+}
 
 function Ancla({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   return (
@@ -128,12 +179,21 @@ export default function KaosProfile({ fetcher, onSaved, onMessage, aside, cancel
 
   const cambiarFoto = async (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return avisar("err", "Elige una imagen");
-    if (file.size > MAX_FOTO) return avisar("err", "La imagen no puede pasar de 5 MB");
+    // Algunos móviles no dicen el tipo (vacío): se intenta abrir igual.
+    if (file.type && !file.type.startsWith("image/")) return avisar("err", "Elige una imagen");
     setFotoBusy(true);
     try {
+      const foto = await kaosFotoSubible(file);
+      if (!foto) {
+        avisar("err", "No se puede leer esta foto en el navegador. Prueba con otra o con una captura de pantalla.");
+        return;
+      }
+      if (foto.size > MAX_FOTO) {
+        avisar("err", "La imagen no puede pasar de 5 MB");
+        return;
+      }
       const fd = new FormData();
-      fd.append("images", file);
+      fd.append("images", foto);
       await fetcher("/users", { method: "PATCH", body: fd });
       onSaved?.(await load());
       avisar("ok", "Foto actualizada");
