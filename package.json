@@ -1,6 +1,6 @@
 {
   "name": "@kaoticode/kaos",
-  "version": "1.14.1",
+  "version": "1.14.2",
   "description": "Kaos: componentes y estilos comunes de todas las webs de Kaoticode (dock, barra superior, footer, patrocinadores, avisos…).",
   "license": "UNLICENSED",
   "private": true,
@@ -16,7 +16,8 @@
     "./*": "./src/*.tsx",
     "./KaosApps": "./src/KaosApps.ts",
     "./KaosCountries": "./src/KaosCountries.ts",
-    "./templates/sw.js": "./templates/sw.js"
+    "./templates/sw.js": "./templates/sw.js",
+    "./KaosImagen": "./src/KaosImagen.ts"
   },
   "files": [
     "src",

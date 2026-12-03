@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { Camera } from "lucide-react";
 import { countryOptions } from "./KaosCountries";
+import { imagenSubible } from "./KaosImagen";
 
 /** La cuenta tal y como la devuelve Komunly en `GET /auth/me`. */
 export interface KaosAccount {
@@ -58,52 +59,16 @@ const MAX_FOTO = 5 * 1024 * 1024;
 /** Lado mayor de la foto que se sube (un avatar no necesita más). */
 const LADO_FOTO = 1600;
 
-/** Abre una imagen en el navegador (null si no sabe leerla, p. ej. HEIC en algunos móviles). */
-async function abrirImagen(file: File): Promise<{ img: CanvasImageSource; w: number; h: number; cerrar: () => void } | null> {
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    return { img: bmp, w: bmp.width, h: bmp.height, cerrar: () => bmp.close() };
-  } catch {
-    /* sigue con <img> */
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    return { img, w: img.naturalWidth, h: img.naturalHeight, cerrar: () => URL.revokeObjectURL(url) };
-  } catch {
-    URL.revokeObjectURL(url);
-    return null;
-  }
-}
-
 /**
  * Komunly solo acepta JPG y PNG, y la galería del móvil da a menudo WEBP
- * (capturas, fotos de WhatsApp), HEIC (cámaras) o fotos enormes. Lo que no
- * sea un JPG/PNG pequeño se pasa aquí a JPG, con el lado mayor a LADO_FOTO.
+ * (capturas, fotos de WhatsApp), HEIC (cámaras), fotos sin tipo o enormes.
+ * Lo que no sea un JPG/PNG pequeño se pasa a JPG (ver KaosImagen).
  */
 export async function kaosFotoSubible(file: File): Promise<File | null> {
-  const tipo = file.type.toLowerCase();
-  if ((tipo === "image/jpeg" || tipo === "image/png") && file.size <= MAX_FOTO) return file;
-  const im = await abrirImagen(file);
-  if (!im || !im.w || !im.h) return null;
   try {
-    const k = Math.min(1, LADO_FOTO / Math.max(im.w, im.h));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(im.w * k);
-    canvas.height = Math.round(im.h * k);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.fillStyle = "#fff"; // lo transparente (PNG/WEBP) no queda negro
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(im.img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.88));
-    if (!blob) return null;
-    const nombre = (file.name.replace(/\.[^.]*$/, "") || "foto") + ".jpg";
-    return new File([blob], nombre, { type: "image/jpeg" });
-  } finally {
-    im.cerrar();
+    return await imagenSubible(file, { maxBytes: MAX_FOTO, lado: LADO_FOTO });
+  } catch {
+    return null;
   }
 }
 
