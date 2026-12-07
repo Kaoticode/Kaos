@@ -6,13 +6,12 @@ avisos, contacto, pasaporte, aviso de versión nueva…
 
 **Las webs ya no dependen de este paquete.** Cada web lleva su propia copia de
 los componentes y del CSS en `src/shared/kaos/` (en `kaoticode-web`,
-`src/lib/kaos/`), así que se instala y se construye sin acceso a este repo. Este
+`src/lib/kaos/`; en `KOMPETENCIA/web`, `src/kaos/`), así que se instala y se construye sin acceso a este repo. Este
 repo queda como **referencia y fuente de la que copiar**: cuando se cambie algo
 aquí y se quiera en una web, se copia el archivo a su carpeta.
 
 Ya no existe el workflow que abría PRs en cada web al publicar una versión
-(`sync.yml`), ni hace falta el secreto `KAOS_SYNC_TOKEN`. `KOMPETENCIA/web` sigue
-usando el paquete fijado a su versión, hasta que se migre también.
+(`sync.yml`), ni hace falta el secreto `KAOS_SYNC_TOKEN`.
 
 ## Uso en una web (histórico)
 
