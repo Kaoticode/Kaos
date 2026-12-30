@@ -38,7 +38,7 @@ export const KAOS_APPS: KaosApp[] = [
   {
     id: "kallate",
     name: "Kallate",
-    url: "https://kallate.app",
+    url: "https://www.kallate.com",
     color: "#fd7316",
     tagline: "Sonidos y ASMR",
   },
